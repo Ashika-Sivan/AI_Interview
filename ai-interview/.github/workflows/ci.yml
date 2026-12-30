@@ -1,0 +1,14 @@
+name: CI
+on: [push]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5      # get your code
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: npm ci                    # install libraries
+      - run: for f in *.js; do node --check "$f"; done   # spelling and syntax check
+      - run: docker build -t ai-service .

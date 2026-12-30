@@ -1,0 +1,6 @@
+groups:
+  - name: ai
+    rules:
+      - alert: AIServiceDown
+        expr: up{job="ai-service"} == 0
+        for: 30s

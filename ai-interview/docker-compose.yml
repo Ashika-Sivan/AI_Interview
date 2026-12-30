@@ -1,0 +1,61 @@
+services:
+  rabbitmq:
+    image: rabbitmq:management
+    ports: ["5672:5672", "15672:15672"]
+    healthcheck:              # is RabbitMQ ready?
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+
+  ai-service:
+    build: .                  # use your Dockerfile
+    command: node ai.js
+    env_file: .env
+    environment:
+      VAULT_ADDR: http://vault:8200
+      VAULT_TOKEN: root
+    depends_on: [vault]
+    restart: on-failure
+
+  interview-service:
+    build: .
+    command: node interview.js
+    env_file: .env
+    environment:
+      AI_URL: http://ai-service:4000
+      VAULT_ADDR: http://vault:8200
+      VAULT_TOKEN: root
+    depends_on: [vault]
+    restart: on-failure
+    ports: ["3000:3000"]      # your PC : container
+
+  queue-service:
+    build: .
+    command: node interview-queue.js
+    environment:
+      RABBIT_URL: amqp://rabbitmq
+    ports: ["3001:3000"]
+    depends_on:
+      rabbitmq: { condition: service_healthy }
+
+  report-service:
+    build: .
+    command: node report.js
+    environment:
+      RABBIT_URL: amqp://rabbitmq
+    depends_on:
+      rabbitmq: { condition: service_healthy }
+
+  prometheus:
+    image: prom/prometheus
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml
+      - ./alerts.yml:/etc/prometheus/alerts.yml
+    ports: ["9090:9090"]
+
+  vault:
+    image: hashicorp/vault
+    environment:
+      VAULT_DEV_ROOT_TOKEN_ID: root
+    ports: ["8200:8200"]
